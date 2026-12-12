@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14432f">
+<title>Smart Greenhouse</title>
+<style>
+  :root {
+    --bg:#f2f5ee; --card:#ffffff; --text:#17281f; --muted:#5f7167; --line:#dde5da;
+    --forest:#14432f; --leaf:#2f7d4f; --sage:#e7efe3; --water:#2b7a9e; --sun:#b7791f; --clay:#b4533c;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); line-height:1.45;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding-bottom:env(safe-area-inset-bottom); }
+  [hidden] { display:none !important; }
+  h1,h2 { margin:0; letter-spacing:-.01em; }
+  h2 { font-size:1rem; margin:28px 0 12px; color:var(--forest); }
+  .wrap { max-width:1040px; margin:0 auto; padding:0 16px; }
+  .hero { background:linear-gradient(135deg,#14432f,#2f7d4f); color:#fff; padding:20px 0 64px; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  .brand { font-size:1.35rem; font-weight:700; }
+  .when { text-align:right; font-size:.9rem; opacity:.92; }
+  .when b { display:block; font-size:1.6rem; font-variant-numeric:tabular-nums; }
+  .statusline { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:14px; font-size:.85rem; }
+  .pill { padding:4px 12px; border-radius:99px; font-weight:600; background:#fff; color:var(--muted); }
+  .pill.on { color:var(--leaf); } .pill.off { color:var(--clay); } .pill.start { color:var(--sun); }
+  main.wrap { margin-top:-44px; padding-bottom:32px; }
+  @media (max-width:560px) { .when { text-align:left; width:100%; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px;
+    box-shadow:0 4px 14px rgba(20,67,47,.07); min-width:0; }
+  .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+  .label { color:var(--muted); font-size:.74rem; font-weight:600; text-transform:uppercase; letter-spacing:.08em; }
+  .big { font-size:2rem; font-weight:700; margin:6px 0 0; font-variant-numeric:tabular-nums; }
+  .hint { color:var(--muted); font-size:.85rem; min-height:1.3em; }
+  .bar { height:8px; background:var(--sage); border-radius:99px; overflow:hidden; margin-top:12px; }
+  .bar div { height:100%; width:0; background:var(--leaf); transition:width .5s; }
+  .advice { margin-top:14px; border-left:5px solid var(--leaf); }
+  .advice ul { margin:8px 0 0; padding-left:18px; }
+  .row { display:flex; gap:8px; margin-top:14px; }
+  button { font:inherit; font-weight:600; border:1px solid var(--forest); border-radius:10px; padding:10px 12px;
+    min-height:44px; flex:1; cursor:pointer; background:var(--forest); color:#fff; }
+  button.alt { background:#fff; color:var(--forest); border-color:var(--line); }
+  button:disabled { opacity:.38; cursor:not-allowed; }
+  button.ghost { flex:0; min-height:0; padding:6px 14px; background:transparent; border-color:rgba(255,255,255,.5); margin-left:auto; white-space:nowrap; }
+  .note { min-height:2.6em; margin-top:8px; font-size:.8rem; color:var(--sun); }
+  svg { width:100%; height:90px; display:block; margin-top:10px; }
+  .log { list-style:none; margin:0; padding:0; }
+  .log li { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); font-size:.9rem; }
+  .log li:last-child { border:0; }
+  footer { margin-top:24px; text-align:center; color:var(--muted); font-size:.8rem; }
+  #login { min-height:100vh; display:grid; place-items:center; padding:16px;
+    background:linear-gradient(135deg,#14432f,#2f7d4f); }
+  #loginForm { width:100%; max-width:360px; }
+  input { width:100%; font:inherit; padding:12px; margin-top:10px; border-radius:10px; border:1px solid var(--line); }
+  #loginForm button { width:100%; margin-top:14px; }
+  .error { color:var(--clay); min-height:1.2em; font-size:.9rem; }
+</style>
+</head>
+<body>
+
+<section id="login" hidden>
+  <form id="loginForm" class="card">
+    <h1>🌿 Smart Greenhouse</h1>
+    <p class="hint">Sign in to monitor and control your greenhouse</p>
+    <input id="email" type="email" autocomplete="username" placeholder="Email" required>
+    <input id="password" type="password" autocomplete="current-password" placeholder="Password" required>
+    <button type="submit">Sign in</button>
+    <p id="loginError" class="error"></p>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <div class="hero">
+    <div class="wrap">
+      <div class="top">
+        <div>
+          <div class="brand">🌿 Smart Greenhouse</div>
+          <div id="greeting"></div>
+        </div>
+        <div class="when"><b id="clock"></b><span id="date"></span></div>
+      </div>
+      <div class="statusline">
+        <span id="pill" class="pill">Connecting…</span><span id="age"></span>
+        <button id="signOut" class="ghost">Sign out</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="wrap">
+    <div class="grid">
+      <div class="card"><div class="label">🌡️ Temperature</div><div class="big" id="temp">—</div><div class="hint" id="tempHint"></div></div>
+      <div class="card"><div class="label">🌱 Soil moisture</div><div class="big" id="soil">—</div><div class="hint" id="soilHint"></div><div class="bar"><div id="soilBar" style="background:var(--water)"></div></div></div>
+      <div class="card"><div class="label">☀️ Light</div><div class="big" id="light">—</div><div class="hint" id="lightHint"></div><div class="bar"><div id="lightBar" style="background:#e0a526"></div></div></div>
+      <div class="card"><div class="label">🌧️ Rain</div><div class="big" id="rain">—</div><div class="hint" id="rainHint"></div></div>
+    </div>
+
+    <div class="card advice"><div class="label">Greenhouse summary</div><ul id="advice"><li>Waiting for data…</li></ul></div>
+
+    <div class="card advice">
+      <div class="label">📧 Email alert</div>
+      <div class="hint" id="alertStatus">Waiting for soil data…</div>
+      <div class="row"><button type="button" id="testEmail">Send test email</button></div>
+    </div>
+
+    <h2>Controls</h2>
+    <div class="grid" id="controlGrid"></div>
+
+    <h2>Since you opened this page</h2>
+    <div class="grid">
+      <div class="card"><div class="label">Temperature trend</div><div class="hint" id="tempRange">Collecting readings…</div><svg id="tempChart" viewBox="0 0 300 90" preserveAspectRatio="none"></svg></div>
+      <div class="card"><div class="label">Soil moisture trend</div><div class="hint" id="soilRange">Collecting readings…</div><svg id="soilChart" viewBox="0 0 300 90" preserveAspectRatio="none"></svg></div>
+      <div class="card"><div class="label">Recent activity</div><ul class="log" id="log"><li>No changes yet</li></ul></div>
+    </div>
+
+    <footer>The pump is manual. While this page is open, you get an email when soil moisture drops below 55%. History resets when the page is reloaded.</footer>
+  </main>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getDatabase, ref, onValue, set }
+    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT.firebaseapp.com",
+    databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+    projectId: "YOUR_PROJECT",
+    appId: "1:YOUR_SENDER_ID:web:YOUR_APP_ID"
+  };
+
+  // ==== SETTINGS ====
+  const OFFLINE_AFTER_S = 40;
+  const STARTUP_GRACE_S = 60;
+  const INVERT_LIGHT = false;   // true if a higher reading means LESS light
+  const INVERT_SOIL  = true;    // true if a higher reading means DRIER soil
+ const SOIL_DRY = 435;
+const SOIL_WET = 380;
+  const SHOW_FAN = true;        // set false to hide the fan card
+  // ==================
+
+  // ==== EMAIL ALERT (paste your 3 EmailJS values) ====
+ const EMAILJS_PUBLIC_KEY  = "YOUR_EMAILJS_PUBLIC_KEY";
+ const EMAILJS_SERVICE_ID  = "YOUR_SERVICE_ID";
+ const EMAILJS_TEMPLATE_ID = "YOUR_TEMPLATE_ID";
+  const ALERT_BELOW = 55;          // soil % that triggers the email
+  const ALERT_COOLDOWN_MIN = 1;   // shortest time between two alert emails
+  // ===================================================
+
+  const $ = (id) => document.getElementById(id);
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getDatabase(app);
+
+  let sensors = {}, status = {}, offset = 0, unsubs = [], startedAt = Date.now();
+  let history = [], events = [], previous = {};
+  const pending = {}, notes = {};
+
+  const controls = [
+    { key:"pump", title:"💧 Water pump", text:{ on:"Watering", off:"Off" }, actions:[
+      { label:"Water now", cmd:"on", want:"on" }, { label:"Stop", cmd:"off", want:"off" } ] },
+    { key:"roof", title:"🏡 Roof", text:{ open:"Open", closed:"Closed" }, actions:[
+      { label:"Open", cmd:"open", want:"open" }, { label:"Close", cmd:"close", want:"closed" } ] },
+    { key:"door", title:"🚪 Door", text:{ open:"Open", closed:"Closed" }, actions:[
+      { label:"Open", cmd:"open", want:"open", confirm:"Open the door?" }, { label:"Close", cmd:"close", want:"closed" } ] },
+    { key:"fan", title:"🌀 Fan", text:{ on:"On", off:"Off" }, actions:[
+      { label:"Turn on", cmd:"on", want:"on" }, { label:"Turn off", cmd:"off", want:"off" } ] }
+  ].filter((c) => SHOW_FAN || c.key !== "fan");
+
+  const els = {};
+  for (const c of controls) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = '<div class="label">' + c.title + '</div><div class="big">—</div><div class="row"></div><div class="note"></div>';
+    els[c.key] = { state: card.querySelector(".big"), note: card.querySelector(".note"), buttons: [] };
+    c.actions.forEach((a, i) => {
+      const b = document.createElement("button");
+      b.textContent = a.label;
+      b.disabled = true;
+      if (i === 1) b.className = "alt";
+      b.addEventListener("click", () => sendCommand(c, a));
+      card.querySelector(".row").appendChild(b);
+      els[c.key].buttons.push(b);
+    });
+    $("controlGrid").appendChild(card);
+  }
+
+  async function sendCommand(c, a) {
+    if (a.confirm && !window.confirm(a.confirm)) return;
+    try {
+      pending[c.key] = { want: a.want, since: Date.now() };
+      notes[c.key] = "";
+      render();
+      await set(ref(db, "commands/" + c.key), a.cmd);
+    } catch (e) {
+      delete pending[c.key];
+      notes[c.key] = "Could not send the command (" + (e.code || e.message) + ")";
+    }
+    render();
+  }
+
+  const has = (v) => v !== undefined && v !== null && isFinite(Number(v));
+  const pct = (raw, invert) => {
+    const p = Math.max(0, Math.min(100, Math.round(Number(raw) / 1023 * 100)));
+    return invert ? 100 - p : p;
+  };
+  const ageSeconds = () => status.lastSeen ? Math.max(0, (Date.now() + offset - status.lastSeen) / 1000) : Infinity;
+  const isOnline = () => ageSeconds() < OFFLINE_AFTER_S;
+  const soilState = (raw) => raw >= SOIL_DRY ? "Dry" : raw <= SOIL_WET ? "Wet" : "Good";
+
+  function tick() {
+    const now = new Date();
+    $("clock").textContent = now.toLocaleTimeString("en-GB", { hour:"2-digit", minute:"2-digit" });
+    $("date").textContent = now.toLocaleDateString("en-GB", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
+    const h = now.getHours();
+    $("greeting").textContent = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  }
+
+  function render() {
+    const online = isOnline(), age = ageSeconds();
+    const starting = !online && (Date.now() - startedAt) / 1000 < STARTUP_GRACE_S;
+    $("pill").textContent = online ? "● Online" : starting ? "● Starting up…" : "● Offline";
+    $("pill").className = "pill " + (online ? "on" : starting ? "start" : "off");
+    $("age").textContent = isFinite(age) ? "Updated " + (age < 90 ? Math.round(age) + " s" : Math.round(age / 60) + " min") + " ago" : "";
+
+    const advice = [];
+    if (!online) advice.push(starting ? "Waiting for the greenhouse to connect." : "Greenhouse is offline. Values shown are the last received and controls are disabled.");
+
+    if (has(sensors.temperature)) {
+      const t = Number(sensors.temperature);
+      $("temp").textContent = t.toFixed(1) + " °C";
+      $("tempHint").textContent = t < 20 ? "Cool" : t > 30 ? "Hot" : "Comfortable";
+      if (t > 30) advice.push("It's hot inside. Consider more ventilation.");
+      if (t < 20) advice.push("It's cool inside. Consider keeping the roof closed.");
+    }
+    if (has(sensors.soil)) {
+      const raw = Number(sensors.soil), p = pct(raw, INVERT_SOIL), st = soilState(raw);
+      $("soil").textContent = p + "%";
+      $("soilBar").style.width = p + "%";
+      $("soilHint").textContent = st === "Good" ? "Moisture is good" : st;
+      if (st === "Dry") advice.push("Soil is dry. Press Water now to water your plants.");
+      if (st === "Wet") advice.push("Soil is wet. No watering needed.");
+    }
+    if (has(sensors.light)) {
+      const p = pct(sensors.light, INVERT_LIGHT);
+      $("light").textContent = p + "%";
+      $("lightBar").style.width = p + "%";
+      $("lightHint").textContent = p < 25 ? "Dark" : p < 70 ? "Moderate" : "Bright";
+    }
+    if (sensors.rain !== undefined) {
+      $("rain").textContent = sensors.rain ? "Raining" : "Dry";
+      $("rainHint").textContent = sensors.rain ? "Roof is protected from opening" : "No rain detected";
+      if (sensors.rain) advice.push("Rain detected. The roof closes automatically.");
+    }
+    if (!advice.length && has(sensors.temperature)) advice.push("Conditions look good.");
+    if (advice.length) $("advice").replaceChildren(...advice.map((a) => Object.assign(document.createElement("li"), { textContent: a })));
+
+    for (const c of controls) {
+      const cur = status[c.key], e = els[c.key], p = pending[c.key];
+      if (p) {
+        if (cur === p.want) delete pending[c.key];
+        else if (Date.now() - p.since > 30000) { delete pending[c.key]; notes[c.key] = "No response from the greenhouse."; }
+      }
+      e.state.textContent = c.text[cur] || "—";
+      const rainBlock = c.key === "roof" && !!sensors.rain;
+      const wetBlock = c.key === "pump" && has(sensors.soil) && Number(sensors.soil) <= SOIL_WET;
+      c.actions.forEach((a, i) => {
+        const blocked = (rainBlock && a.cmd === "open") || (wetBlock && a.cmd === "on");
+        e.buttons[i].disabled = !online || !!pending[c.key] || !cur || cur === a.want || blocked;
+      });
+      e.note.textContent = pending[c.key] ? "Waiting for the greenhouse…"
+        : rainBlock ? "The roof can't be opened while it's raining."
+        : wetBlock ? "Soil is wet, so watering is disabled."
+        : notes[c.key] || (c.key === "pump" ? "Each watering stops after a few seconds." : "");
+    }
+  }
+
+  // ---------- Email alert ----------
+  const ALERT_KEY = "soilAlert";
+  let alertState = { sent: false, at: 0 };
+  try { alertState = JSON.parse(localStorage.getItem(ALERT_KEY)) || alertState; } catch (e) {}
+  let sending = false, lastFail = 0, alertError = "";
+
+  function saveAlert() {
+    try { localStorage.setItem(ALERT_KEY, JSON.stringify(alertState)); } catch (e) {}
+  }
+
+  function sendEmail(percent, raw) {
+    if (!window.emailjs) return Promise.reject(new Error("EmailJS did not load"));
+    return window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID,
+      { soil_percentage: percent, soil_raw: raw, time: new Date().toLocaleString("en-GB") },
+      { publicKey: EMAILJS_PUBLIC_KEY });
+  }
+
+  const errorText = (e) => (e && (e.text || e.message)) || "unknown error";
+
+  async function checkSoilAlert() {
+    if (!has(sensors.soil)) return;
+    const raw = Number(sensors.soil), percent = pct(raw, INVERT_SOIL);
+
+    if (percent >= ALERT_BELOW) {                       // recovered: reset
+      if (alertState.sent) { alertState.sent = false; saveAlert(); }
+      alertError = "";
+      $("alertStatus").textContent = "Ready. You'll be emailed if soil drops below " + ALERT_BELOW + "%.";
+      return;
+    }
+    if (alertState.sent) {
+      $("alertStatus").textContent = "Alert sent. It resets when soil is back to " + ALERT_BELOW + "% or higher.";
+      return;
+    }
+    if (sending) return;
+    if (Date.now() - alertState.at < ALERT_COOLDOWN_MIN * 60000) {
+      $("alertStatus").textContent = "Soil is dry. Waiting for the " + ALERT_COOLDOWN_MIN + "-minute cooldown.";
+      return;
+    }
+    if (Date.now() - lastFail < 60000) {                // retry a failed email once a minute
+      $("alertStatus").textContent = "Email failed (" + alertError + "). Retrying soon.";
+      return;
+    }
+
+    sending = true;
+    $("alertStatus").textContent = "Sending alert email…";
+    try {
+      await sendEmail(percent, raw);
+      alertState = { sent: true, at: Date.now() };
+      saveAlert();
+      $("alertStatus").textContent = "Alert email sent (soil " + percent + "%).";
+    } catch (e) {
+      lastFail = Date.now();
+      alertError = errorText(e);
+      $("alertStatus").textContent = "Email failed (" + alertError + "). Retrying soon.";
+    }
+    sending = false;
+  }
+
+  $("testEmail").addEventListener("click", async () => {
+    $("testEmail").disabled = true;
+    $("alertStatus").textContent = "Sending test email…";
+    try {
+      const raw = has(sensors.soil) ? Number(sensors.soil) : 500;
+      await sendEmail(pct(raw, INVERT_SOIL), raw);
+      $("alertStatus").textContent = "Test email sent. Check your inbox and spam folder.";
+    } catch (e) {
+      $("alertStatus").textContent = "Test failed: " + errorText(e);
+    }
+    $("testEmail").disabled = false;
+  });
+
+  function chart(id, labelId, values, unit, color) {
+    if (values.length < 2) return;
+    const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+    const points = values.map((v, i) => (i / (values.length - 1) * 300).toFixed(1) + "," +
+      (max === min ? 45 : 82 - (v - min) / span * 74).toFixed(1)).join(" ");
+    $(id).innerHTML = '<polyline fill="none" stroke="' + color + '" stroke-width="2.5" vector-effect="non-scaling-stroke" points="' + points + '"/>';
+    $(labelId).textContent = "Low " + min + unit + " · High " + max + unit;
+  }
+
+  function record() {
+    if (!isOnline()) return;
+    history.push({ t: Number(sensors.temperature), s: has(sensors.soil) ? pct(sensors.soil, INVERT_SOIL) : NaN });
+    history = history.slice(-200);
+    chart("tempChart", "tempRange", history.map((h) => h.t).filter(isFinite), " °C", "#b4533c");
+    chart("soilChart", "soilRange", history.map((h) => h.s).filter(isFinite), "%", "#2b7a9e");
+
+    const names = { pump:"Pump", roof:"Roof", door:"Door", fan:"Fan" };
+    for (const c of controls) {
+      const cur = status[c.key];
+      if (previous[c.key] && cur !== previous[c.key]) events.unshift({ text: names[c.key] + ": " + (c.text[cur] || cur), at: new Date() });
+      previous[c.key] = cur;
+    }
+    events = events.slice(0, 6);
+    if (events.length) $("log").replaceChildren(...events.map((ev) => {
+      const li = document.createElement("li");
+      li.append(Object.assign(document.createElement("span"), { textContent: ev.text }),
+                Object.assign(document.createElement("span"), { textContent: ev.at.toLocaleTimeString("en-GB") }));
+      return li;
+    }));
+  }
+
+  function listen() {
+    stop();
+    startedAt = Date.now();
+    unsubs.push(onValue(ref(db, ".info/serverTimeOffset"), (s) => { offset = s.val() || 0; render(); }));
+    unsubs.push(onValue(ref(db, "sensors"), (s) => { sensors = s.val() || {}; render(); checkSoilAlert(); }));
+    unsubs.push(onValue(ref(db, "status"),  (s) => { status = s.val() || {}; record(); render(); }));
+  }
+  function stop() { unsubs.forEach((u) => u()); unsubs = []; }
+
+  tick();
+  setInterval(() => { tick(); if (!$("app").hidden) render(); }, 2000);
+  setInterval(() => { if (!$("app").hidden) checkSoilAlert(); }, 15000);
+
+  onAuthStateChanged(auth, (user) => {
+    $("login").hidden = !!user;
+    $("app").hidden = !user;
+    if (user) listen(); else stop();
+  });
+
+  $("loginForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    $("loginError").textContent = "";
+    try {
+      await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+    } catch (e) {
+      const bad = ["auth/invalid-credential","auth/wrong-password","auth/user-not-found","auth/invalid-email"];
+      $("loginError").textContent = bad.includes(e.code) ? "Wrong email or password." : "Sign-in failed (" + (e.code || e.message) + ")";
+    }
+  });
+
+  $("signOut").addEventListener("click", () => signOut(auth));
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+</body>
+</html>
